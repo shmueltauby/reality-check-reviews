@@ -1,35 +1,29 @@
-# Reality Check ✓
+# Reality Check: Profile Reviews
 
-**Swipe left? Say why.** A dating app where every "no" comes with a reason — and seeing why people passed on you is behind a paywall.
+Find out why they swipe left. Put your dating profile in front of real people and your friends. They say if they'd swipe right, and if they wouldn't, exactly why.
 
-## Features
-- **Create a new profile or port one** — start fresh with live coaching (bio ideas from your interests, example prompt answers, a score that updates as you type, a preview of your card), or bring your Tinder / Hinge / Bumble profile by adding photos and pasting your bio + prompts. No logins, ever; everything stays on the device in this demo
-- **Real data import from Tinder, Hinge and Bumble** — drop in the official data export each app gives its users (zip or JSON). Parsed in the browser with `fflate`: photos, bio / prompts, job and interests fill the profile, and activity becomes real stats (likes, matches per 100 likes, matches never messaged, 12-week match trend, Hinge comment rate) plus a pre-filled “before” match rate. Formats are undocumented, so parsing is defensive (Bumble is best-effort). Message text, contacts, email and location are ignored. Sample exports live in `public/sample/`
-- **Landing-page scanner demo** — a looping live scan of sample profiles
-- **Real Talk** — honest advice about anything, not just dating: friends, vibe, work, style, online, life. Ask (optionally anonymously) or answer others. Karma: +5 to send, +15 when they open it, +30 if they mark it helpful; trade 100 karma for a free peek at your dating checks. Answering unlocks what others said. Same kindness filter as swipe notes. Community activity is simulated in this demo (`src/talk.js`)
-- **Real Talk groups** — topic group chats to join, plus group chats opened on asks (the asker chooses). The group's host decides whether anonymous messages are allowed; members pick their name or an anonymous animal alias and can switch per message. Kindness filter on every message; likes on your messages earn +3 karma. Activity is simulated in this demo (`src/rooms.js`)
-- **Your link (ask me anything)** — pick one of 7 prompt cards (or write your own), copy your link, and share a 1080×1920 story image to Instagram with a Link sticker. Friends open `#/u/<username>`, write a message (🎲 for ideas) and choose whether to stay anonymous. Senders need a quick account (name, username, 18+), which keeps out spam and makes blocking work: you can block an anonymous sender without learning who they are. Any message can be shared back to your story. There are no fake messages; only real ones plus clearly labeled tips from team Reality Check. Messages, accounts and blocks live in Supabase (see below), so links work across phones
-- **Instant profile report** — score out of 100 across photos, bio, prompts and conversation hooks; flags dark / low-res / look-alike photos, clichés, red-flag phrases and lazy prompt answers, each with a concrete fix
-- **Real-swiper feedback loop** — send a version out, get reality checks tailored to its weak spots, patch it, re-test (v1 → v2 → …) and track matches per week before/after
-- **Swipe deck** — drag, buttons, or keyboard (`←` pass, `→` like, `↑` super like, `Space` next photo)
-- **Mandatory "Why not?"** — pick up to 3 reasons, set an honesty level (Gentle / Honest / Brutal), add an optional note
-- **Kindness filter** — honest is welcome, cruel gets blocked
-- **Karma + streaks** for giving thoughtful reality checks
-- **Reality Checks inbox** — locked feedback from people who passed on you
-- **Paywall** — Peek ($1.99), Reality Pass ($7.99/mo), Unfiltered ($14.99/mo) (demo checkout — no real payments)
-- **Reality Report** — profile score, top-reason breakdown and suggested fixes
-- **Matches + chat**, profile with levels
+A spin-off of the Reality Check app, focused on one thing: honest reviews of your dating profile. There's no dating marketplace and no simulated activity. Every review comes from a real person.
 
-## Backend (Your link)
+## How it works
 
-Supabase project `reality-check` (free tier, us-east-1). Schema: [`supabase/migrations/`](supabase/migrations/).
+- **Bring your profile.** Import the official Tinder, Hinge or Bumble data file (read on your device), or add your photos and text. The scanner flags obvious problems first. The "try a sample" profile is for trying the scanner only and can never be sent to real people.
+- **Strangers review it, give to get.** You start with 3 stranger reviews. Every profile you review earns you one more. You only review, and are reviewed by, people of the gender you're into. Strangers are always anonymous.
+- **Friends review it from your link.** `#/u/<username>` shows your profile with "would you swipe right?". Friends need a quick account (no password) and choose whether to stay anonymous. Opening your own link shows a preview.
+- **Every pass needs a reason.** Right swipes can say what's working. Notes go through a kindness filter.
+- **Results:** share who'd swipe right, strangers vs friends, top pass reasons with a fix, what's working, every note, and a Block button. Edit your profile and send a new version to compare.
+- **Get reviews faster** is a fake door: it shows prices, says plainly that payments aren't live, and offers 5 free reviews once.
+- **Delete my account** removes the profile, photos and every review from the server.
 
-- Tables `accounts`, `messages` and `blocks` can't be read or written directly from the browser (RLS on, no policies, privileges revoked).
-- The app calls seven functions over `/rest/v1/rpc/`: `create_account`, `set_username`, `get_profile`, `send_message`, `get_inbox`, `delete_message` and `block_sender`. Every one except `create_account` and `get_profile` checks the account's secret.
-- No passwords. Each device gets a random 256-bit key at sign-up; only its SHA-256 hash is stored. Losing the browser data means a new account.
-- `get_inbox` never returns a sender id, and returns no name for anonymous messages. Blocking works server-side, so a blocked sender's messages are dropped without telling them.
-- Limits: 30 messages per sender per hour; 18+ and username format enforced in the database.
-- The publishable key in `src/inbox.js` is meant to be public.
+## Backend
+
+Same Supabase project as the original app (`reality-check`, free tier). Schema: [`supabase/migrations/`](supabase/migrations/), the reviews part is `20261213_profile_reviews.sql`.
+
+- No table can be read or written directly from the browser (RLS on, no policies, privileges revoked). The app only calls security-definer functions over `/rest/v1/rpc/`, and each checks the device's account key (only its SHA-256 hash is stored).
+- Functions: `create_account`, `update_me`, `set_username`, `save_review_profile`, `review_status`, `next_to_review`, `get_review_profile`, `submit_review`, `my_reviews`, `block_reviewer`, `claim_boost`, `delete_my_account`.
+- A stranger review moves one credit from the profile owner to the reviewer. Profiles with no credits left drop out of the queue. Saving a changed profile bumps its version, and reviews of an old version are refused.
+- Strangers are anonymous no matter what the client sends. `my_reviews` never returns a reviewer id. Blocked reviewers' reviews are hidden and new ones dropped silently.
+- Limits: 60 reviews per hour, 3 reasons, 200-character notes, profile data under 2 MB, 18+.
+- The publishable key in `src/api.js` is meant to be public.
 
 ## Run locally
 ```bash
@@ -37,4 +31,6 @@ npm install
 npm run dev
 ```
 
-Built with React, Vite and Framer Motion. Deployed to GitHub Pages (`npm run deploy` publishes `dist/` to the `gh-pages` branch). All people shown are AI-generated (StyleGAN faces from thispersondoesnotexist.com) and fictional; state is saved in your browser.
+Built with React, Vite and Framer Motion. State is saved in your browser under `reality-check-reviews:v1`, separate from the original app. Faces on the landing page are AI-generated examples.
+
+`npm run deploy` publishes `dist/` to the `gh-pages` branch of `github.com/shmueltauby/reality-check-reviews`, which doesn't exist yet.
